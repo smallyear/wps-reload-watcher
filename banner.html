@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>文档更新</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font: 13px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #2b2b2b;
+        background: #fff;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+    .wrap { padding: 14px 12px; }
+    .bar {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 12px 12px 12px 10px;
+        border-radius: 8px;
+        background: #fff7e6;
+        border: 1px solid #ffd591;
+    }
+    .bar.warn { background: #fff1f0; border-color: #ffa39e; }
+    .dot {
+        flex: 0 0 auto;
+        width: 8px;
+        height: 8px;
+        margin-top: 6px;
+        border-radius: 50%;
+        background: #fa8c16;
+    }
+    .bar.warn .dot { background: #f5222d; }
+    .txt { flex: 1 1 auto; min-width: 0; }
+    .title {
+        font-weight: 600;
+        font-size: 13px;
+        word-break: break-all;
+    }
+    .sub {
+        margin-top: 4px;
+        color: #8c6d3f;
+        font-size: 12px;
+        word-break: break-all;
+    }
+    .bar.warn .sub { color: #a8071a; }
+    .btns {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+    }
+    button {
+        flex: 1 1 auto;
+        padding: 7px 10px;
+        font-size: 13px;
+        font-family: inherit;
+        border-radius: 6px;
+        border: 1px solid #d9d9d9;
+        background: #fff;
+        color: #2b2b2b;
+        cursor: pointer;
+    }
+    button:hover { border-color: #b0b0b0; }
+    button.primary {
+        background: #fa8c16;
+        border-color: #fa8c16;
+        color: #fff;
+        font-weight: 600;
+    }
+    button.primary:hover { background: #d97706; border-color: #d97706; }
+    .bar.warn ~ .btns button.primary,
+    .btns.warn button.primary { background: #f5222d; border-color: #f5222d; }
+    .idle {
+        color: #999;
+        font-size: 12px;
+        text-align: center;
+        padding-top: 30px;
+    }
+    .hide { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div id="card" class="hide">
+        <div id="bar" class="bar">
+            <span class="dot"></span>
+            <div class="txt">
+                <div id="title" class="title"></div>
+                <div id="sub" class="sub"></div>
+            </div>
+        </div>
+        <div id="btns" class="btns">
+            <button id="ok" class="primary">刷新最新版本</button>
+            <button id="no">忽略</button>
+        </div>
+    </div>
+    <div id="idle" class="idle">暂无待处理的更新</div>
+</div>
+<script src="js/banner.js"></script>
+</body>
+</html>

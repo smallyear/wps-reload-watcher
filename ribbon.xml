@@ -1,0 +1,18 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+    <ribbon startFromScratch="false">
+        <tabs>
+            <tab id="rwTab" label="文档更新">
+                <group id="rwGroupCheck" label="检查">
+                    <button id="btnCheckNow" label="立即检查" size="large" getImage="OnGetImage" getScreentip="OnGetScreentip" getSupertip="OnGetSupertip" onAction="OnAction"/>
+                    <toggleButton id="btnToggle" size="large" getLabel="OnGetToggleLabel" getPressed="OnGetTogglePressed" getImage="OnGetImage" getScreentip="OnGetToggleScreentip" getSupertip="OnGetToggleSupertip" onAction="OnAction"/>
+                </group>
+                <group id="rwGroupState" label="状态">
+                    <button id="btnStatus" size="large" getLabel="OnGetStateLabel" getImage="OnGetStateImage" getScreentip="OnGetStateScreentip" getSupertip="OnGetStateSupertip" onAction="OnAction"/>
+                </group>
+                <group id="rwGroupDiag" label="诊断">
+                    <button id="btnDiag" label="自检" size="large" getImage="OnGetImage" getScreentip="OnGetScreentip" getSupertip="OnGetSupertip" onAction="OnAction"/>
+                </group>
+            </tab>
+        </tabs>
+    </ribbon>
+</customUI>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<JsPlugin>
+  <ApiVersion>1.0.0</ApiVersion>
+  <Name>ReloadWatcher</Name>
+  <Description>检测文档被外部程序修改，提示并重新载入</Description>
+</JsPlugin>
