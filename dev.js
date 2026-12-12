@@ -8,7 +8,9 @@ const { execFile } = require('child_process');
 
 const ROOT = __dirname;
 const NAME = 'ReloadWatcher';
-const PORTS = { wps: 3889, et: 3890, wpp: 3891 };
+// 三个组件共用同一份代码，没必要按组件分端口：一个服务就够了。
+const PORT = 3889;
+const TYPES = ['wps', 'et', 'wpp'];
 const MIME = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
@@ -54,7 +56,7 @@ function serve(port) {
     });
     server.on('error', (e) => {
         if (e.code === 'EADDRINUSE') {
-            // 已有一个实例在跑（比如开机自启的那个）。正常退出，别让 launchd 反复重启
+            // 已有一个实例在跑，正常退出，避免两个实例抢同一端口
             console.log(`端口 ${port} 已被占用，视为已有实例在运行，退出。`);
             process.exit(0);
         }
@@ -95,8 +97,8 @@ function writePublishTo(p) {
     while ((m = re.exec(existing))) {
         if (!m[0].includes(`name="${NAME}"`)) others.push(m[0]);
     }
-    const mine = Object.keys(PORTS).map(t =>
-        `  <jspluginonline name="${NAME}" type="${t}" url="http://127.0.0.1:${PORTS[t]}/" debug="" enable="enable_dev" install="null"/>`
+    const mine = TYPES.map(t =>
+        `  <jspluginonline name="${NAME}" type="${t}" url="http://127.0.0.1:${PORT}/" debug="" enable="enable_dev" install="null"/>`
     );
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n${others.concat(mine).join('\n')}\n</jsplugins>\n`;
 
@@ -111,9 +113,8 @@ function openWps() {
     else if (process.platform === 'win32') execFile('cmd', ['/c', 'start', '', 'wps']);
 }
 
-Object.keys(PORTS).forEach(t => serve(PORTS[t]));
-console.log('加载项服务已启动（同一份代码，三种组件）：');
-Object.keys(PORTS).forEach(t => console.log(`  ${t.padEnd(4)} http://127.0.0.1:${PORTS[t]}/`));
+serve(PORT);
+console.log(`加载项服务已启动：http://127.0.0.1:${PORT}/  （文字 / 表格 / 演示共用）`);
 writePublish();
 console.log('WPS 启动后应在功能区看到「文档更新」选项卡。Ctrl+C 结束。\n');
 
