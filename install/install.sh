@@ -36,6 +36,14 @@ pause_exit() {
     exit "$code"
 }
 
+# 备份轮转：同前缀只留最近 3 个，反复安装不会堆一大堆 .bak.<时间戳>
+prune_backups() {
+    ls -1t "$1"* 2>/dev/null | tail -n +4 | while IFS= read -r old; do
+        rm -f "$old"
+    done
+    return 0
+}
+
 # ---------- 定位目标目录 ----------
 
 if [ "$(uname -s)" = "Darwin" ]; then
@@ -105,6 +113,7 @@ if [ "$ACTION" = "uninstall" ]; then
         pub="$dir/publish.xml"
         if [ -f "$pub" ]; then
             cp "$pub" "$pub.bak.$(date +%Y%m%d%H%M%S)"
+            prune_backups "$pub.bak."
             tmp="$pub.tmp$$"
             {
                 printf '<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n'
@@ -184,7 +193,7 @@ printf '%s\n' "$TARGETS" | while IFS= read -r dir; do
 
     # 合并 publish.xml：保留他人条目，替换自己的
     pub="$dir/publish.xml"
-    [ -f "$pub" ] && cp "$pub" "$pub.bak.$(date +%Y%m%d%H%M%S)"
+    [ -f "$pub" ] && cp "$pub" "$pub.bak.$(date +%Y%m%d%H%M%S)" && prune_backups "$pub.bak."
     tmp="$pub.tmp$$"
     {
         printf '<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n'
@@ -208,6 +217,7 @@ printf '%s\n' "$TARGETS" | while IFS= read -r dir; do
     if [ -f "$dir/authaddin.json" ]; then
         if command -v python3 >/dev/null 2>&1; then
             cp "$dir/authaddin.json" "$dir/authaddin.json.bak.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+            prune_backups "$dir/authaddin.json.bak."
             python3 "$AUTH_PY" "$dir/authaddin.json" "$NAME" || true
         else
             warn "未找到 python3，跳过 authaddin.json 修正（若某个组件不加载，去开发工具手动勾选）"

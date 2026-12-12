@@ -82,6 +82,9 @@ function publishXmlPaths() {
     return [path.join(process.env.HOME, '.local/share/Kingsoft/wps/jsaddons/publish.xml')];
 }
 
+// 记录启动前的原内容，退出时还原，避免 Ctrl+C 之后一直停在线模式
+const ORIGINAL = new Map();
+
 function writePublish() {
     publishXmlPaths().forEach(writePublishTo);
 }
@@ -102,10 +105,25 @@ function writePublishTo(p) {
     );
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n${others.concat(mine).join('\n')}\n</jsplugins>\n`;
 
+    if (existing === xml) {
+        console.log('publish.xml 已是开发模式，无需改写  ' + p);
+        return;
+    }
+
     fs.mkdirSync(path.dirname(p), { recursive: true });
-    if (existing && !fs.existsSync(p + '.bak')) fs.writeFileSync(p + '.bak', existing, 'utf-8');
+    if (!ORIGINAL.has(p)) ORIGINAL.set(p, existing);
     fs.writeFileSync(p, xml, 'utf-8');
     console.log('publish.xml  →  ' + p);
+}
+
+function restorePublish() {
+    let n = 0;
+    ORIGINAL.forEach((content, p) => {
+        if (!content) return;
+        try { fs.writeFileSync(p, content, 'utf-8'); n++; } catch (e) {}
+    });
+    ORIGINAL.clear();
+    if (n) console.log(`已还原 ${n} 个 publish.xml（退出开发模式）`);
 }
 
 function openWps() {
@@ -116,6 +134,14 @@ function openWps() {
 serve(PORT);
 console.log(`加载项服务已启动：http://127.0.0.1:${PORT}/  （文字 / 表格 / 演示共用）`);
 writePublish();
-console.log('WPS 启动后应在功能区看到「文档更新」选项卡。Ctrl+C 结束。\n');
+console.log('WPS 启动后应在功能区看到「文档更新」选项卡。Ctrl+C 结束并还原 publish.xml。\n');
+
+// Ctrl+C / 关闭终端 / kill 时把 publish.xml 还原成启动前的样子
+['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(sig => {
+    process.on(sig, () => {
+        restorePublish();
+        process.exit(0);
+    });
+});
 
 if (process.argv.includes('--open')) openWps();
