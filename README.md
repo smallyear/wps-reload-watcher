@@ -250,5 +250,5 @@ dist/
 
 ## License
 
-MIT
+[MIT](LICENSE)
 

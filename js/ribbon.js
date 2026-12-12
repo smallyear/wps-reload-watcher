@@ -1,4 +1,4 @@
-//整个加载项中第一个执行的函数
+// 整个加载项中第一个执行的函数
 function OnAddinLoad(ribbonUI) {
     try {
         if (typeof window.Application.ribbonUI !== 'object') window.Application.ribbonUI = ribbonUI;

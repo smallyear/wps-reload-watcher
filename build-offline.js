@@ -8,7 +8,7 @@
  *   install-mac.command               双击安装（macOS）
  *   install-linux.sh                  Linux
  *   install-windows.bat / .ps1        Windows
- *   安装说明.md
+ *   INSTALL.md                        安装说明
  *   ReloadWatcher-offline-<ver>.zip   整个目录的压缩包
  *
  * 用法：node build-offline.js
@@ -100,9 +100,9 @@ WPS 加载项：当打开着的文档被其他程序（脚本、云同步、另�
 
 ## 装之前
 
-- WPS 需要 **macOS 6.13 及以上** / Windows 11.x 及以上
 - 装的时候 WPS 最好处于**关闭**状态（装完必须重启 WPS 才会加载）
 - 这是离线加载项，不联网、不需要 Node.js
+- 开发与验证环境是 macOS + WPS 12.1.29182（国际版）；Windows / Linux 按同一套路径规则实现，但未实测
 
 ## macOS
 
@@ -141,15 +141,15 @@ chmod +x install-linux.sh
    存在 \`authaddin.json\` 里。旧版本目录被删后残留的条目可能被标成禁用，
    那个组件就永远不加载。安装脚本每次都会把本加载项的记录改成启用；
    若仍不生效，重跑一次安装脚本，或去开发工具里手动勾选。
-4. 还没有的话，把这个文件的完整内容发给开发者：
+4. 还没有的话，到 https://github.com/smallyear/wps-reload-watcher/issues 提一个 Issue，
+   附上这个文件的完整内容：
    - macOS \`~/Library/Containers/com.kingsoft.wpsoffice.mac.global/Data/.kingsoft/wps/jsaddons/publish.xml\`
    - Windows \`%APPDATA%\\kingsoft\\wps\\jsaddons\\publish.xml\`
    - Linux \`~/.local/share/Kingsoft/wps/jsaddons/publish.xml\`
 
 ## 卸载
 
-- macOS：双击 \`install-mac.command\` 时按住 Option 不方便，请改在终端执行
-  \`./install-mac.command uninstall\`
+- macOS：双击无法传参数，在终端执行 \`./install-mac.command uninstall\`
 - Windows：\`install-windows.bat /uninstall\`
 - Linux：\`./install-linux.sh uninstall\`
 

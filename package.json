@@ -4,8 +4,26 @@
   "version": "1.0.1",
   "private": true,
   "description": "WPS 加载项：检测打开中的文档被外部程序修改，提示并重新载入",
+  "license": "MIT",
+  "author": "smallyear",
+  "homepage": "https://github.com/smallyear/wps-reload-watcher#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smallyear/wps-reload-watcher.git"
+  },
+  "bugs": {
+    "url": "https://github.com/smallyear/wps-reload-watcher/issues"
+  },
+  "keywords": [
+    "wps",
+    "wpsjs",
+    "addon",
+    "office-addin",
+    "reload"
+  ],
   "scripts": {
     "start": "node dev.js",
-    "start:open": "node dev.js --open"
+    "start:open": "node dev.js --open",
+    "build": "node build-offline.js"
   }
 }

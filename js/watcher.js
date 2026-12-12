@@ -451,7 +451,6 @@
         RW.say(out.join('\n'));
     };
 
-
     RW.diag = function () {
         var doc = null;
         try { doc = RW.adapter.active(); } catch (e) {}

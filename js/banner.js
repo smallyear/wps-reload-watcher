@@ -14,24 +14,12 @@
         idle: document.getElementById('idle')
     };
 
-    // 必须和主页面的 RW.storage() 用同一顺序取 PluginStorage，否则拿到的是
-    // 两个不同的存储实例，读不到对方写的值。
-    function storeApi() {
-        var cands = [];
-        try { cands.push(window.wps); } catch (e) {}
-        try { if (window.wps) cands.push(window.wps.Application); } catch (e) {}
-        try { cands.push(window.Application); } catch (e) {}
-        for (var i = 0; i < cands.length; i++) {
-            try {
-                if (cands[i] && cands[i].PluginStorage) return cands[i].PluginStorage;
-            } catch (e) {}
-        }
-        return null;
-    }
+    // PluginStorage 实例由 util.js 的 RW.storage() 统一提供：它和主页面用的是
+    // 同一份候选顺序，能保证两边拿到同一个实例。banner.html 里先引 util.js。
 
     function read(k) {
         try {
-            var ps = storeApi();
+            var ps = RW.storage();
             if (!ps) return null;
             var v = ps.getItem(k);
             if (typeof v !== 'string' || !v) return null;
@@ -41,7 +29,7 @@
 
     function write(k, v) {
         try {
-            var ps = storeApi();
+            var ps = RW.storage();
             if (!ps) return false;
             ps.setItem(k, v ? JSON.stringify(v) : '');
             return true;
@@ -84,7 +72,7 @@
         el.no.disabled = true;
         var ok = write('rw_action', { act: act, p: d.p, key: d.key, id: d.id });
         if (!ok) {
-            el.sub.textContent = '无法与主页面通信，请改用功能区「立即检查并刷新」。';
+            el.sub.textContent = '无法与主页面通信，请改用功能区的「立即检查」。';
             busy = false;
             el.ok.disabled = false;
             el.no.disabled = false;

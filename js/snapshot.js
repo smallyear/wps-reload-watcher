@@ -40,6 +40,8 @@
         }
     };
 
+    // 任一快照缺失时返回 true（视为「没有变化」）：宁可漏报一次，
+    // 也不要在读不到元数据时误弹提示打断用户。
     RW.sameSnap = function (a, b) {
         if (!a || !b) return true;
         if (a.size !== b.size) return false;
