@@ -107,30 +107,43 @@ foreach ($t in @('wps', 'et', 'wpp')) {
 $doc.Save($pub)
 Say "Updated publish.xml"
 
-# ---- fix authaddin.json: WPS records a per-component on/off switch by name.
-#      A stale entry left over from a removed old version can be enable:false,
-#      and that component then never loads (et is the usual victim).
+# ---- fix authaddin.json: WPS records a per-component on/off switch and a path by name.
+#      Two failure modes seen in practice:
+#        - a stale entry points at a removed old version folder -> that component never loads
+#        - a leftover entry points at a local dev server (127.0.0.1) that is no longer running
+#          -> WPS tries that address first and the ribbon tab never appears
 $auth = Join-Path $destRoot 'authaddin.json'
 if (Test-Path $auth) {
     try {
         Copy-Item $auth "$auth.bak.$(Get-Date -Format 'yyyyMMddHHmmss')" -Force
         $j = Get-Content $auth -Raw -Encoding UTF8 | ConvertFrom-Json
-        $n = 0
+        $en = 0; $mv = 0; $drop = 0
         foreach ($comp in $j.PSObject.Properties) {
             if ($comp.Value -isnot [PSCustomObject]) { continue }
-            foreach ($e in $comp.Value.PSObject.Properties) {
+            $blk = $comp.Value
+            $dead = @()
+            foreach ($e in $blk.PSObject.Properties) {
                 if ($e.Name -eq 'namelist') { continue }
                 $v = $e.Value
-                if ($v -is [PSCustomObject] -and $v.name -eq $Name -and $v.enable -ne $true) {
-                    $v.enable = $true
-                    $n++
+                if ($v -isnot [PSCustomObject] -or $v.name -ne $Name) { continue }
+                $p = [string]$v.path
+                if ($p -match '127\.0\.0\.1|localhost') { $dead += $e.Name; continue }
+                if ($destName -and $p -match "^(.+[\\/])$([regex]::Escape($Name))_[^\\/]+$") {
+                    $want = $matches[1] + $destName
+                    if ($p -ne $want) { $v.path = $want; $mv++ }
                 }
+                if ($v.enable -ne $true) { $v.enable = $true; $en++ }
+            }
+            foreach ($d in $dead) { $blk.PSObject.Properties.Remove($d); $drop++ }
+            if ($dead.Count -gt 0) {
+                $keep = @($blk.namelist -split ';' | Where-Object { $_ -and $blk.PSObject.Properties[$_] })
+                $blk.namelist = ($keep -join ';')
             }
         }
-        if ($n -gt 0) {
+        if (($en + $mv + $drop) -gt 0) {
             $text = $j | ConvertTo-Json -Depth 10
             [System.IO.File]::WriteAllText($auth, $text, (New-Object System.Text.UTF8Encoding($false)))
-            Say "authaddin.json: enabled $n record(s)"
+            Say "authaddin.json: enabled $en, path fixed $mv, stale removed $drop"
         }
     } catch {
         Say "authaddin.json: skipped ($($_.Exception.Message))"
@@ -142,6 +155,7 @@ Say "Done. Next:"
 Say "  1. Quit WPS completely, then start it again"
 Say "  2. A 'ReloadWatcher' tab should appear on the ribbon"
 Say "  3. If not: Developer Tools -> WPS Add-ins, enable ReloadWatcher there"
-Say "  4. If still not: send the contents of $pub to the developer"
+Say "  4. If still not: open an issue at https://github.com/smallyear/wps-reload-watcher/issues"
+Say "     and attach the contents of $pub"
 Say ""
 Say "Uninstall: install-windows.bat /uninstall"

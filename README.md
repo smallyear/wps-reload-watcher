@@ -187,7 +187,7 @@ dist/
 2. **合并** `publish.xml`：只删自己同名条目，其他加载项的条目原样保留（Zotero 等第三方插件不会被冲掉）
 3. 自动备份原文件为 `publish.xml.bak.<时间戳>`
 4. 升级时清掉同名旧版本目录，避免 WPS 加载到过期代码
-5. 把 `authaddin.json` 里本加载项的记录置为 `enable: true`（见下方「`enable` 会被 WPS 改回 false」）
+5. 修正 `authaddin.json`：清掉指向本地开发服务的在线记录、把 `path` 改到本次安装目录、开关置为 `enable: true`（见下方「`enable` 会被 WPS 改回 false」）
 6. 支持 `uninstall` 撤销
 
 ### 关于首次启用（实测结论）
@@ -210,9 +210,15 @@ dist/
 
 实测发生在表格（`et`）上：`wps` / `wpp` 的记录仍是 `true`，只有 `et` 被改成 `false`。表现是「文字能用、表格死活没反应」，很容易误判成代码 bug。
 
-1.0.1 起安装脚本每次都会扫一遍 `authaddin.json`，把本加载项的所有记录置回 `enable: true`（改前备份为 `authaddin.json.bak.<时间戳>`）。Windows 脚本同逻辑，写入时去 BOM，避免 WPS 解析失败。
+1.0.1 起安装脚本每次都会扫一遍 `authaddin.json`，做三件事（改前备份为 `authaddin.json.bak.<时间戳>`）：
 
-这里只改开关、**不删记录**：`path` 指向旧版本目录不影响加载，加载路径由 `publish.xml` 的 `url` 决定。
+| 动作 | 起因 |
+|---|---|
+| 开关置为 `enable: true` | 升级后 WPS 可能把旧目录的记录置成 `false`，该组件完全不加载 |
+| 删掉 `path` 含 `127.0.0.1` / `localhost` 的记录 | 用过 `dev.js` 调试后，WPS 会留下 `mode: 2` 的在线记录，`isload` 为 `true`。服务一停，重启 WPS 就按这条去加载一个连不上的地址，页签不出现 |
+| `path` 末段改成本次安装的目录名 | 旧版本目录在升级时被删，残留路径指向不存在的目录 |
+
+Windows 脚本同逻辑，写入时去 BOM，避免 WPS 解析失败。实测清理前三个组件各有一条 `isload: true` 的记录指着不存在的东西（`127.0.0.1:3889` 或已删除的 `ReloadWatcher_0.1.0`）。
 
 ### 「加载项已经被修改，是否继续加载？」
 
@@ -220,7 +226,7 @@ dist/
 
 要点：
 
-- 记录按 **name** 匹配，`path` 字段是首次写入的值，之后不会跟着版本目录更新（所以会看到 `path` 还指向 `ReloadWatcher_0.1.0`，但实际加载的是 `1.0.0`，这是正常的）
+- 记录按 **name** 匹配，`path` 字段是首次写入的值，WPS 之后不会跟着版本目录更新。所以升级后残留的 `path` 会指向已删的旧目录，安装脚本会把它改到当前版本
 - 这个校验**没有开关**。`kshell` 里查不到 `SkipAddinCheck` / `DisableAddinVerify` / `CheckAddinMd5` 之类的键
 - 摘要字段是 `hex(base64(digest))` 的双层编码，无法预生成填进去
 - 结论：**每次改文件，第一次启动点一次「确定」即可**，不值得为此做绕过

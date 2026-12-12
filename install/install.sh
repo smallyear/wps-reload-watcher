@@ -135,32 +135,58 @@ fi
 
 # ---------- 安装 ----------
 
-# 修正授权记录用的小脚本。WPS 按 name 在 authaddin.json 里记开关，
-# 旧版本目录被删后残留条目可能被置成 enable:false，对应组件就不加载
-# （实测表格最容易中招：页签没有、完全不检测）。这里只把本加载项置为启用。
+# 修正授权记录用的小脚本。WPS 按 name 在 authaddin.json 里记开关和路径，
+# 三个组件各有一份，彼此独立。这里做三件事：
+#   1. 删除指向本地开发服务（127.0.0.1 / localhost）的在线记录 —— 服务已停，
+#      留着会让 WPS 优先去加载一个连不上的地址，页签直接不出现
+#   2. 把指向旧版本目录的路径改成本次安装的目录名 —— 旧目录在升级时已被删，
+#      路径不改就会加载失败（实测表格最容易中招）
+#   3. 把开关置为启用
 AUTH_PY="$SCRIPT_DIR/.rw-auth.$$.py"
 cat > "$AUTH_PY" <<'PY'
-import json, os, sys
-path, name = sys.argv[1], sys.argv[2]
+import json, os, re, sys
+path, name, dest = sys.argv[1], sys.argv[2], sys.argv[3]
 if not os.path.isfile(path):
     sys.exit(0)
 try:
     data = json.load(open(path, encoding='utf-8'))
 except Exception:
     sys.exit(0)
-n = 0
+
+pat = re.compile(r'^(.*[/\\])(' + re.escape(name) + r'_[^/\\]+)$')
+enabled = moved = dropped = 0
+
 for blk in data.values():
     if not isinstance(blk, dict):
         continue
+    dead = []
     for k, v in blk.items():
         if k == 'namelist' or not isinstance(v, dict):
             continue
-        if v.get('name') == name and v.get('enable') is not True:
+        if v.get('name') != name:
+            continue
+        p = str(v.get('path') or '')
+        if '127.0.0.1' in p or 'localhost' in p:
+            dead.append(k)
+            continue
+        m = pat.match(p)
+        if m and dest and m.group(2) != dest:
+            v['path'] = m.group(1) + dest
+            moved += 1
+        if v.get('enable') is not True:
             v['enable'] = True
-            n += 1
-if n:
+            enabled += 1
+    for k in dead:
+        del blk[k]
+        dropped += 1
+    nl = blk.get('namelist')
+    if dead and isinstance(nl, str):
+        blk['namelist'] = ';'.join([x for x in nl.split(';') if x and x in blk])
+
+if enabled or moved or dropped:
     json.dump(data, open(path, 'w', encoding='utf-8'), indent=4, ensure_ascii=False)
-    print('  authaddin.json：启用 %d 条记录' % n)
+    print('  authaddin.json：启用 %d 条，修正版本路径 %d 条，清理在线残留 %d 条'
+          % (enabled, moved, dropped))
 PY
 
 # 源目录：jsaddons 下唯一的 ReloadWatcher_<ver> 目录
@@ -213,12 +239,12 @@ printf '%s\n' "$TARGETS" | while IFS= read -r dir; do
     mv "$tmp" "$pub"
     say "已写入 publish.xml"
 
-    # 修 authaddin.json：把本加载项的开关全部置为启用
+    # 修 authaddin.json：清在线残留、修正版本路径、置为启用
     if [ -f "$dir/authaddin.json" ]; then
         if command -v python3 >/dev/null 2>&1; then
             cp "$dir/authaddin.json" "$dir/authaddin.json.bak.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
             prune_backups "$dir/authaddin.json.bak."
-            python3 "$AUTH_PY" "$dir/authaddin.json" "$NAME" || true
+            python3 "$AUTH_PY" "$dir/authaddin.json" "$NAME" "$DEST_NAME" || true
         else
             warn "未找到 python3，跳过 authaddin.json 修正（若某个组件不加载，去开发工具手动勾选）"
         fi
