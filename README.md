@@ -254,6 +254,12 @@ Windows 脚本同逻辑，写入时去 BOM，避免 WPS 解析失败。实测清
 - 离线模式下没有自动更新：改版要重新分发安装一次
 - 想长期在线更新的话，可以保留离线包做首次安装，再把 `publish.xml` 的 `url` 指向一个 HTTPS 静态站，之后换服务器文件即全员生效
 
+## 参与开发
+
+见 [CONTRIBUTING.md](CONTRIBUTING.md)：本地两种运行方式（在线 `dev.js` / 离线安装包）、代码结构，以及改代码时必须注意的三个陷阱 —— `wps` 与 `wps.Application` 的 API 差异、`PluginStorage` 候选顺序、`authaddin.json` 失效记录。
+
+遇到问题请走 [Issue 模板](https://github.com/smallyear/wps-reload-watcher/issues/new/choose)，其中「状态 / 自检弹窗内容」一栏最能帮助定位。
+
 ## License
 
 [MIT](LICENSE)

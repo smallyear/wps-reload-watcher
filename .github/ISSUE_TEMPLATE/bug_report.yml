@@ -1,0 +1,75 @@
+name: 问题反馈
+description: 页签不出现、提示条不弹、刷新后内容没变等问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        安装类问题请先对照 README 的「安装」与「排查」两节，多数情况是装的版本和 `jsaddons` 目录里的不一致。
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: 出问题的组件
+      options:
+        - 文字（wps / docx）
+        - 表格（et / xlsx）
+        - 演示（wpp / pptx）
+        - 三个组件都有
+        - 安装阶段就失败了，页签根本没出现
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: macOS 15.2 / Windows 11 23H2 / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: input
+    id: wps-version
+    attributes:
+      label: WPS 版本
+      description: WPS 菜单里「关于」可以看到
+      placeholder: 12.1.29182
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象
+      description: 做了什么、期望看到什么、实际看到什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 a.docx
+        2. 用脚本改写 a.docx
+        3. 右侧没有出现提示条，状态按钮仍是「监测中」
+    validations:
+      required: true
+
+  - type: textarea
+    id: diag
+    attributes:
+      label: 状态 / 自检弹窗内容
+      description: 功能区「文档更新」→ 点「状态」或「自检」，把弹窗文字原样贴在这里。这是定位问题最快的信息
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 已确认
+      options:
+        - label: 装完后已完全退出 WPS（Cmd+Q / 托盘退出）再重新打开
+          required: true
+        - label: 功能区能看到「文档更新」页签
+        - label: 已试过 README 里的排查步骤
