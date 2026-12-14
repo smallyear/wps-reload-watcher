@@ -6,7 +6,7 @@
 
 - [ ] 仅文档 / 注释
 - [ ] `js/` 下的逻辑
-- [ ] 安装脚本（`install/install.sh`、`install/install-windows.ps1`、`install/install-linux.sh`）
+- [ ] 安装脚本（`install/install.sh`、`install/install-windows.ps1`、`install/install-windows.bat`）
 - [ ] 构建脚本（`build-offline.js`）、`dev.js`
 - [ ] 功能区配置（`ribbon.xml`、`manifest.xml`）
 
