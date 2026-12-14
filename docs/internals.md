@@ -88,6 +88,16 @@ start.command       双击启动服务
 - **备份链按组件能力递降。** 有未保存修改时先另存副本再关闭重开：`SaveCopyAs` → `SaveAs2` → `SaveAs`，每级先不带格式号、再带格式号（`wpp: 24` / `wps: 12` / `et: 51`）。演示组件上 `SaveCopyAs` 方法存在但只传路径会抛异常，`SaveAs2` 根本不存在，实际生效的是 `SaveAs`——它会把当前文稿指向 `.bak` 路径，随后照常关闭并重开原文件，结果与另存副本一致。
 - 全部失败时提示条转红「仍然刷新（丢弃修改）」，要用户二次确认，不会静默丢数据。
 
+### 文字组件无法备份（macOS 实测）
+
+WPS 文字的 `SaveCopyAs` / `SaveAs2` / `SaveAs` 三个方法**都存在且调用不报错，但什么都不做**：文档路径不变、磁盘上不产生文件（1.0.4 实测，六种参数组合逐一验证）。在同一台机器上演示组件的 `SaveAs` 是可用的，所以这不是调用方式问题，是组件的实现差异。
+
+退路是绕开另存、自己搬文件：磁盘版本 → `.ext`；`doc.Save()` 把未保存内容写盘；复制成 `.bak`；再把 `.ext` 写回原文件。但这一步在 macOS 上也走不通——`FileSystem.writeAsBinaryString` 同样是「调用成功、文件不出现」（`FileSystem` 只暴露 `stat` / `readAsBinaryString` / `writeAsBinaryString`，没有 `copy`、`remove`、`exists`、`mkdir`、`getTempPath`），基本可以判定为 App Sandbox 拒绝写入、错误被宿主吞掉。
+
+因此退路执行前先写一个 `.rwprobe` 探针，**以文件是否真的出现为准**（不是以有没有抛异常为准），探针失败就直接放弃，绝不进入 `doc.Save()` 覆盖原文件那一步。macOS 上等于不触发，Windows 等未受限平台上有机会走通，但尚未验证。
+
+用户可见的结果：文字组件有未保存修改时，提示条转红，只能二选一——丢弃修改刷新，或忽略。这是当前版本的确定行为，已写入 README 已知限制。
+
 ## 功能区图标与状态
 
 图标是 SVG，放在 `assets/`，路径相对加载项根目录，由 `getImage="OnGetImage"` / `getImage="OnGetStateImage"` 回调返回。基础图形用 WPS 的皮肤 class（`.skinbaseLight` 灰 / `.skinthemeDark` 蓝）而不是写死颜色，这样切换深色主题时不会消失；只有状态色（绿 `#2e9e5b`、橙 `#d9822b`、灰 `#6b7280`）是固定值，因为它们承载语义。
