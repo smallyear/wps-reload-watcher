@@ -29,7 +29,13 @@
         wpp: {
             active: function () { return A().ActivePresentation || null; },
             open: function (p) { return A().Presentations.Open(p); },
-            close: function (p) { p.Close(); },
+            close: function (p) {
+                // 演示文稿的 Close 在不同版本上参数支持不一致：带「不保存」参数被拒时，
+                // 先抹掉未保存标记再关，避免弹保存对话框把重载卡在这里。
+                try { p.Close(0); return; } catch (e) {}
+                try { if (p.Saved === false) p.Saved = true; } catch (e2) {}
+                p.Close();
+            },
             pos: function () {
                 try { return A().ActiveWindow.View.Slide.SlideIndex; } catch (e) { return 1; }
             },
