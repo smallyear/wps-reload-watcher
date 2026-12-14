@@ -10,6 +10,7 @@
     var timer = null;
     var actTimer = null;
     var started = false;
+    var BAK_ERR = '';     // 最近一次备份失败的原因，供自检显示
 
     var paneId = null;    // 任务窗格 id，懒创建后复用
     var paneErr = '';     // 任务窗格创建失败原因，诊断用
@@ -60,13 +61,19 @@
         return p;
     }
 
+    // 各宿主对 Saved 的返回类型不一致：文字/表格是布尔，演示组件返回 msoTriState 数字
+    // （-1 已保存 / 0 有改动）。只按 === false 判断会让演示组件的未保存状态永远漏掉。
+    function isDirty(doc) {
+        try { var v = doc.Saved; return v === false || v === 0; } catch (e) { return false; }
+    }
+
     function refreshBaseline(doc) {
         var p = localPath(doc);
         if (!p) return;
         var s = RW.statOf(p);
         if (s) {
             SNAP[p] = s;
-            LAST_SAVED[p] = doc.Saved !== false;
+            LAST_SAVED[p] = !isDirty(doc);
         }
     }
 
@@ -148,7 +155,7 @@
     }
 
     function promptReload(doc, p, snap) {
-        var dirty = doc.Saved === false;
+        var dirty = isDirty(doc);
         var shown = showPending({
             p: p,
             name: doc.Name || p,
@@ -189,14 +196,27 @@
         var ext = dot > 0 ? p.slice(dot) : '';
         var bak = stem + '.bak-' + stamp() + ext;
 
-        var names = ['SaveCopyAs', 'SaveAs2'];
+        // 各组件原生的 OOXML 格式号：演示组件必须带，否则 SaveCopyAs 直接抛异常；
+        // 文字 / 表格不带也能成，所以先试不带参数的写法。
+        var FORMAT = { wpp: 24, wps: 12, et: 51 }[RW.type];
+        // SaveAs 是最后手段：它会把当前文稿另存到 .bak（未保存内容随之落盘），
+        // 随后 doReload 关掉它再打开原文件，效果等同另存副本。
+        var names = ['SaveCopyAs', 'SaveAs2', 'SaveAs'];
+
         for (var i = 0; i < names.length; i++) {
-            try {
-                if (typeof doc[names[i]] !== 'function') continue;
-                doc[names[i]](bak);
-                if (RW.statOf(bak)) return bak;      // 确认文件真的落盘
-            } catch (e) {
-                RW.log('备份失败 ' + names[i], e && e.message);
+            var m = null;
+            try { m = doc[names[i]]; } catch (e) {}
+            if (typeof m !== 'function') continue;
+
+            var argSets = FORMAT ? [[bak], [bak, FORMAT]] : [[bak]];
+            for (var j = 0; j < argSets.length; j++) {
+                try {
+                    m.apply(doc, argSets[j]);
+                    if (RW.statOf(bak)) return bak;      // 确认文件真的落盘
+                } catch (e) {
+                    BAK_ERR = names[i] + '(' + argSets[j].length + ' 个参数)：' + (e && e.message || e);
+                    RW.log('备份失败', BAK_ERR);
+                }
             }
         }
         return null;
@@ -217,17 +237,26 @@
             return;
         }
 
+        // 关闭可能是异步的（演示组件最明显）：文件句柄还没释放就 Open 会失败，退避重试
+        reopen(p, pos, 3);
+    }
+
+    function reopen(p, pos, left) {
         var nd = null;
         try {
             nd = RW.adapter.open(p);
         } catch (e) {
+            if (left > 0) {
+                setTimeout(function () { reopen(p, pos, left - 1); }, 400);
+                return;
+            }
             RW.say('重新打开失败，请手动打开：\n' + p + '\n\n' + (e && e.message || e));
             return;
         }
 
         try { RW.adapter.restore(nd, pos); } catch (e) {}
         try { if (nd && nd.Activate) nd.Activate(); } catch (e) {}
-        refreshBaseline(nd || doc);
+        refreshBaseline(nd);
         RW.log('已重新载入', p);
         // 演示文稿重开较慢，稍后再刷一次功能区，避免标签停在「待更新」
         setTimeout(function () { refreshRibbon(); }, 800);
@@ -259,7 +288,7 @@
             return;
         }
 
-        if (a.act === 'reload' && doc.Saved === false) {
+        if (a.act === 'reload' && isDirty(doc)) {
             var bak = backupCopy(doc, a.p);
             if (!bak) {
                 showPending({
@@ -314,7 +343,7 @@
         lastCheckAt = Date.now();
 
         var prev = SNAP[p];
-        var savedNow = doc.Saved !== false;
+        var savedNow = !isDirty(doc);
 
         if (!prev) {
             SNAP[p] = cur;
@@ -470,6 +499,10 @@
             '当前文档：' + (p || '（无本地路径，不检测）'),
             'FileSystem.stat：' + (RW.hasStat() ? '有' : '无（已退回内容哈希）'),
             '元数据：' + (s ? ('size=' + s.size + (s.mtime ? ' mtime=' + s.mtime : ' hash=' + s.hash)) : '读取失败'),
+            '未保存标记：' + (function () {
+                try { return 'Saved=' + String(doc.Saved) + '（' + typeof doc.Saved + '）'; }
+                catch (e) { return '读取失败'; }
+            })(),
             '基线快照：' + (p && SNAP[p] ? RW.snapKey(SNAP[p]) : '无'),
             '当前快照：' + (s ? RW.snapKey(s) : '读取失败'),
             '两者一致：' + (p && SNAP[p] && s ? (RW.sameSnap(SNAP[p], s) ? '是' : '否') : '—'),
@@ -480,10 +513,17 @@
             '根对象：' + RW.roots().length + ' 个，CreateTaskPane=' + (RW.method('CreateTaskPane') ? '有' : '无'),
             '提示条：' + (paneId ? '任务窗格 id=' + paneId
                                  : '不可用' + (paneErr ? '（' + paneErr + '）' : '，将改用确认框')),
-            '备份：' + (function () {
-                try { return typeof doc['SaveCopyAs'] === 'function' ? 'SaveCopyAs 可用' : 'SaveCopyAs 不可用'; }
-                catch (e) { return '未知'; }
-            })()
+            '另存能力：' + (function () {
+                var names = ['SaveCopyAs', 'SaveAs2', 'SaveAs', 'Export', 'Save'];
+                var out = [];
+                for (var i = 0; i < names.length; i++) {
+                    var t = '读取失败';
+                    try { t = typeof doc[names[i]]; } catch (e) {}
+                    out.push(names[i] + '=' + t);
+                }
+                return out.join(' ');
+            })(),
+            '最近备份错误：' + (BAK_ERR || '无')
         ];
         RW.say(out.join('\n'));
     };
