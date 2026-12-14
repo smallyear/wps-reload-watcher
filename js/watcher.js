@@ -81,8 +81,14 @@
         if (paneId && get) {
             try {
                 var tp = get(paneId);
-                if (tp) { tp.Visible = !!show; return tp; }
-            } catch (e) { paneId = null; }
+                if (tp) {
+                    tp.Visible = !!show;
+                    // 宿主有时会把窗格绑在已失效的文档窗口上，此时 Visible 赋值不生效：
+                    // 要求显示却仍是隐藏，就弃用这个 id，落到下面重建一个。
+                    if (!show || tp.Visible !== false) return tp;
+                }
+            } catch (e) {}
+            paneId = null;
         }
 
         if (!show) return null;
@@ -100,6 +106,8 @@
             paneId = p.ID;
             paneErr = '';
             try { p.DockPosition = 2; } catch (e) {}   // 2 = msoCTPDockPositionRight
+            // 个别宿主新建窗格宽度为 0，停靠后看不见；只在没有有效宽度时补默认值
+            try { if (!(p.Width > 0)) p.Width = 320; } catch (e) {}
             p.Visible = true;
             return p;
         } catch (e) {
