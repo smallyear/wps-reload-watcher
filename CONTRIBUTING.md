@@ -25,7 +25,7 @@ node build-offline.js                     # 产出 dist/ 与 zip
 cd dist && sh install-mac.command -y      # 装到本机
 ```
 
-离线模式必须完全退出 WPS 再打开才生效。改过加载项文件后，下次启动会弹一次「加载项已被修改」，点确定即可（无开关，见 README）。
+离线模式必须完全退出 WPS 再打开才生效。改过加载项文件后，下次启动会弹一次「加载项已被修改」，点确定即可（无开关，见 [docs/install-dev.md](docs/install-dev.md)）。
 
 两种模式会互相覆盖 `publish.xml`。测完在线模式要回到离线，重跑一次安装脚本。
 

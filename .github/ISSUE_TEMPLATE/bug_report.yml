@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        安装类问题请先对照 README 的「安装」与「排查」两节，多数情况是装的版本和 `jsaddons` 目录里的不一致。
+        安装类问题请先对照 README 的「装」一节与 [docs/install-dev.md](https://github.com/smallyear/wps-reload-watcher/blob/main/docs/install-dev.md) 的排查说明，多数情况是装的版本和 `jsaddons` 目录里的不一致。
 
   - type: dropdown
     id: component
@@ -72,4 +72,4 @@ body:
         - label: 装完后已完全退出 WPS（Cmd+Q / 托盘退出）再重新打开
           required: true
         - label: 功能区能看到「文档更新」页签
-        - label: 已试过 README 里的排查步骤
+        - label: 已试过 docs/install-dev.md 里的排查步骤
