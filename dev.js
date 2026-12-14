@@ -43,7 +43,7 @@ function serve(port) {
         }
 
         const file = path.join(ROOT, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
-        if (!file.startsWith(ROOT)) { logReq(port, rel, 403); res.writeHead(403).end('forbidden'); return; }
+        if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { logReq(port, rel, 403); res.writeHead(403).end('forbidden'); return; }
         fs.readFile(file, (err, buf) => {
             if (err) { logReq(port, rel, 404); res.writeHead(404).end('not found: ' + rel); return; }
             logReq(port, rel, 200);

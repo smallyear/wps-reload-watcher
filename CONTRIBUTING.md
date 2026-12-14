@@ -3,7 +3,7 @@
 ## 环境
 
 - WPS（macOS 已实测 12.1.29182 国际版；Windows / Linux 未实测）
-- Node.js 14+，仅用于本地调试服务和打离线包，加载项本身零依赖
+- Node.js 14.14+（`build-offline.js` 用了 `fs.rmSync`），仅用于本地调试服务和打离线包，加载项本身零依赖
 - 不需要安装 `wpsjs`：`manifest.xml` 与 `ribbon.xml` 都是手写的
 
 ## 两种运行方式
