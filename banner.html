@@ -4,13 +4,47 @@
 <meta charset="utf-8">
 <title>文档更新</title>
 <style>
+    /* 浅色为默认值；深色由 prefers-color-scheme 覆盖，避免深色模式下弹出一张白卡 */
+    :root {
+        color-scheme: light dark;
+        --fg: #2b2b2b;
+        --bg: #fff;
+        --bar-bg: #fff7e6;
+        --bar-bd: #ffd591;
+        --sub-fg: #8c6d3f;
+        --warn-bg: #fff1f0;
+        --warn-bd: #ffa39e;
+        --warn-sub-fg: #a8071a;
+        --btn-bg: #fff;
+        --btn-fg: #2b2b2b;
+        --btn-bd: #d9d9d9;
+        --btn-bd-hover: #b0b0b0;
+        --idle-fg: #999;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --fg: #e6e6e6;
+            --bg: #1f1f1f;
+            --bar-bg: #332a18;
+            --bar-bd: #6b5320;
+            --sub-fg: #d9ab6b;
+            --warn-bg: #3a1f1f;
+            --warn-bd: #7a2f2c;
+            --warn-sub-fg: #ff9c9c;
+            --btn-bg: #2b2b2b;
+            --btn-fg: #e6e6e6;
+            --btn-bd: #4a4a4a;
+            --btn-bd-hover: #6a6a6a;
+            --idle-fg: #8a8a8a;
+        }
+    }
     html, body {
         margin: 0;
         padding: 0;
         height: 100%;
         font: 13px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-        color: #2b2b2b;
-        background: #fff;
+        color: var(--fg);
+        background: var(--bg);
         -webkit-user-select: none;
         user-select: none;
     }
@@ -21,10 +55,10 @@
         gap: 8px;
         padding: 12px 12px 12px 10px;
         border-radius: 8px;
-        background: #fff7e6;
-        border: 1px solid #ffd591;
+        background: var(--bar-bg);
+        border: 1px solid var(--bar-bd);
     }
-    .bar.warn { background: #fff1f0; border-color: #ffa39e; }
+    .bar.warn { background: var(--warn-bg); border-color: var(--warn-bd); }
     .dot {
         flex: 0 0 auto;
         width: 8px;
@@ -42,11 +76,11 @@
     }
     .sub {
         margin-top: 4px;
-        color: #8c6d3f;
+        color: var(--sub-fg);
         font-size: 12px;
         word-break: break-all;
     }
-    .bar.warn .sub { color: #a8071a; }
+    .bar.warn .sub { color: var(--warn-sub-fg); }
     .btns {
         margin-top: 12px;
         display: flex;
@@ -58,12 +92,12 @@
         font-size: 13px;
         font-family: inherit;
         border-radius: 6px;
-        border: 1px solid #d9d9d9;
-        background: #fff;
-        color: #2b2b2b;
+        border: 1px solid var(--btn-bd);
+        background: var(--btn-bg);
+        color: var(--btn-fg);
         cursor: pointer;
     }
-    button:hover { border-color: #b0b0b0; }
+    button:hover { border-color: var(--btn-bd-hover); }
     button.primary {
         background: #fa8c16;
         border-color: #fa8c16;
@@ -74,7 +108,7 @@
     .bar.warn ~ .btns button.primary,
     .btns.warn button.primary { background: #f5222d; border-color: #f5222d; }
     .idle {
-        color: #999;
+        color: var(--idle-fg);
         font-size: 12px;
         text-align: center;
         padding-top: 30px;
