@@ -1,7 +1,7 @@
 {
   "name": "ReloadWatcher",
   "addonType": "wps",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "WPS 加载项：检测打开中的文档被外部程序修改，提示并重新载入",
   "license": "MIT",
