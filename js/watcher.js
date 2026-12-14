@@ -10,7 +10,8 @@
     var timer = null;
     var actTimer = null;
     var started = false;
-    var BAK_ERR = '';     // 最近一次备份失败的原因，供自检显示
+    var BAK_TRACE = [];   // 最近一次备份的逐次尝试记录，供自检显示
+    var backing = false;  // 备份进行中，忽略重复点击
 
     var paneId = null;    // 任务窗格 id，懒创建后复用
     var paneErr = '';     // 任务窗格创建失败原因，诊断用
@@ -170,9 +171,15 @@
                 + (dirty ? '注意：当前文档有未保存的修改，重新载入会丢弃这些修改。\n\n' : '')
                 + '是否重新载入最新版本？';
             if (RW.ask(msg)) {
-                var bak = dirty ? backupCopy(doc, p) : null;
+                if (dirty) {
+                    backupCopy(doc, p, function (bak) {
+                        if (bak) RW.log('已备份到', bak);
+                        doReload(doc, p);
+                        finish();
+                    });
+                    return;   // 收尾在回调里做
+                }
                 doReload(doc, p);
-                if (bak) RW.log('已备份到', bak);
             } else {
                 DISMISSED[p] = RW.snapKey(snap);
             }
@@ -189,37 +196,138 @@
             + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
     }
 
-    // 返回备份路径；失败返回 null
-    function backupCopy(doc, p) {
+    // 回调式：done(备份路径 | null)
+    // WPS 部分 SaveAs 实现是异步落盘的，调用返回时文件还没出现，立刻 stat 读不到；
+    // 若此时马上关闭文档，未完成的写入还会被一起掐断。所以每次调用后轮询等文件出现。
+    function backupCopy(doc, p, done) {
         var dot = p.lastIndexOf('.');
         var stem = dot > 0 ? p.slice(0, dot) : p;
         var ext = dot > 0 ? p.slice(dot) : '';
         var bak = stem + '.bak-' + stamp() + ext;
 
         // 各组件原生的 OOXML 格式号：演示组件必须带，否则 SaveCopyAs 直接抛异常；
-        // 文字 / 表格不带也能成，所以先试不带参数的写法。
+        // 文字 / 表格不带也能成，所以每个方法先试不带参数的写法。
         var FORMAT = { wpp: 24, wps: 12, et: 51 }[RW.type];
-        // SaveAs 是最后手段：它会把当前文稿另存到 .bak（未保存内容随之落盘），
+        // SaveAs 是最后手段：它把当前文档另存到 .bak（未保存内容随之落盘），
         // 随后 doReload 关掉它再打开原文件，效果等同另存副本。
         var names = ['SaveCopyAs', 'SaveAs2', 'SaveAs'];
 
+        var tries = [];
         for (var i = 0; i < names.length; i++) {
-            var m = null;
-            try { m = doc[names[i]]; } catch (e) {}
-            if (typeof m !== 'function') continue;
-
-            var argSets = FORMAT ? [[bak], [bak, FORMAT]] : [[bak]];
-            for (var j = 0; j < argSets.length; j++) {
-                try {
-                    m.apply(doc, argSets[j]);
-                    if (RW.statOf(bak)) return bak;      // 确认文件真的落盘
-                } catch (e) {
-                    BAK_ERR = names[i] + '(' + argSets[j].length + ' 个参数)：' + (e && e.message || e);
-                    RW.log('备份失败', BAK_ERR);
-                }
-            }
+            tries.push({ name: names[i], args: [bak] });
+            if (FORMAT) tries.push({ name: names[i], args: [bak, FORMAT] });
         }
-        return null;
+
+        BAK_TRACE = [];
+        var k = 0;
+
+        function docPath() {
+            try { return doc.FullName || doc.Path || '空'; } catch (e) { return '读取失败'; }
+        }
+
+        function step() {
+            if (k >= tries.length) {
+                viaSaveCopy();      // 宿主没有可用的另存方法，走「保存 + 搬文件 + 回滚」
+                return;
+            }
+            var t = tries[k++];
+            var m = null;
+            try { m = doc[t.name]; } catch (e) {}
+            if (typeof m !== 'function') {
+                BAK_TRACE.push(t.name + ' 不存在');
+                step();
+                return;
+            }
+            try {
+                m.apply(doc, t.args);
+            } catch (e) {
+                BAK_TRACE.push(t.name + '(' + t.args.length + ') 抛错：' + (e && e.message || e));
+                step();
+                return;
+            }
+            waitFile(bak, 4, function (ok) {
+                if (ok) {
+                    BAK_TRACE.push(t.name + '(' + t.args.length + ') 成功');
+                    done(bak);
+                    return;
+                }
+                BAK_TRACE.push(t.name + '(' + t.args.length + ') 无异常但文件未出现，'
+                    + '当前文档=' + docPath());
+                step();
+            });
+        }
+
+        // 退路：WPS 文字的 SaveCopyAs / SaveAs2 / SaveAs 都是空实现——调用无异常，
+        // 文档路径不变，磁盘上也不出文件（实测 1.0.4）。
+        // 只能自己搬：磁盘版本 → .ext；Save() 把内存里的未保存内容写盘 → .bak；
+        // 再把 .ext 写回原文件。任一步失败立即回滚，结束时磁盘上必须是外部版本。
+        function viaSaveCopy() {
+            var extFile = stem + '.ext-' + stamp() + ext;
+            var s0 = RW.statOf(p);
+            if (!s0) {
+                BAK_TRACE.push('退路失败：读不到原文件');
+                done(null);
+                return;
+            }
+            // 先确认宿主真的能在这个目录里创建文件，否则绝不能往下走：
+            // 后面要 doc.Save() 覆盖原文件，写不了就没法回滚。
+            if (!RW.canWrite(stem + '.rwprobe')) {
+                BAK_TRACE.push('退路不可用：宿主不允许写入文档目录');
+                done(null);
+                return;
+            }
+            if (!RW.copyFile(p, extFile, function (m) { BAK_TRACE.push('复制：' + m); })) {
+                BAK_TRACE.push('退路失败：无法复制磁盘文件');
+                done(null);
+                return;
+            }
+            // 复制必须字节一致，否则可能是编码问题，绝不能拿去覆盖原文件
+            var s1 = RW.statOf(extFile);
+            if (!s1 || s1.size !== s0.size) {
+                BAK_TRACE.push('退路失败：副本大小不一致，已放弃');
+                RW.removeFile(extFile);
+                done(null);
+                return;
+            }
+
+            try {
+                doc.Save();
+            } catch (e) {
+                BAK_TRACE.push('退路失败：Save 抛错 ' + (e && e.message || e));
+                RW.removeFile(extFile);
+                done(null);
+                return;
+            }
+            if (!RW.copyFile(p, bak)) {
+                RW.copyFile(extFile, p);            // 回滚原文件
+                BAK_TRACE.push('退路失败：写 .bak 失败，已回滚原文件');
+                done(null);
+                return;
+            }
+            if (!RW.copyFile(extFile, p)) {
+                BAK_TRACE.push('退路警告：原文件未还原，外部版本在 ' + extFile);
+                done(bak);
+                return;
+            }
+            var s2 = RW.statOf(p);
+            if (!s2 || s2.size !== s0.size) {
+                BAK_TRACE.push('退路警告：还原后大小不符，外部版本在 ' + extFile);
+                done(bak);
+                return;
+            }
+            RW.removeFile(extFile);
+            BAK_TRACE.push('退路成功');
+            done(bak);
+        }
+
+        step();
+    }
+
+    // 轮询等文件出现：4 × 150ms
+    function waitFile(path, tries, cb) {
+        if (RW.statOf(path)) { cb(true); return; }
+        if (tries <= 0) { cb(false); return; }
+        setTimeout(function () { waitFile(path, tries - 1, cb); }, 150);
     }
 
     // ── 重载 ─────────────────────────────────────────────────
@@ -289,15 +397,22 @@
         }
 
         if (a.act === 'reload' && isDirty(doc)) {
-            var bak = backupCopy(doc, a.p);
-            if (!bak) {
-                showPending({
-                    p: a.p, name: doc.Name || a.p, dirty: true, key: a.key,
-                    note: '备份失败：该版本不支持另存副本，刷新会丢弃未保存的修改。'
-                });
-                return;   // 等用户二次确认
-            }
-            RW.log('已备份到', bak);
+            if (backing) return;      // 备份进行中，忽略连点
+            backing = true;
+            backupCopy(doc, a.p, function (bak) {
+                backing = false;
+                if (!bak) {
+                    showPending({
+                        p: a.p, name: doc.Name || a.p, dirty: true, key: a.key,
+                        note: '备份失败：该版本不支持另存副本，刷新会丢弃未保存的修改。'
+                    });
+                    return;   // 等用户二次确认
+                }
+                RW.log('已备份到', bak);
+                doReload(doc, a.p);
+                finish();
+            });
+            return;   // 备份是异步的，重载在回调里做
         }
 
         doReload(doc, a.p);
@@ -523,7 +638,21 @@
                 }
                 return out.join(' ');
             })(),
-            '最近备份错误：' + (BAK_ERR || '无')
+            '文件系统：' + (function () {
+                var f = null;
+                try { f = RW.fs(); } catch (e) {}
+                if (!f) return '不可用';
+                var names = ['stat', 'copy', 'remove', 'exists', 'mkdir', 'getTempPath',
+                    'readAsBinaryString', 'writeAsBinaryString'];
+                var out = [];
+                for (var i = 0; i < names.length; i++) {
+                    var t = '读取失败';
+                    try { t = typeof f[names[i]]; } catch (e) {}
+                    out.push(names[i] + '=' + t);
+                }
+                return out.join(' ');
+            })(),
+            '最近备份：' + (BAK_TRACE.length ? BAK_TRACE.join(' | ') : '无')
         ];
         RW.say(out.join('\n'));
     };
